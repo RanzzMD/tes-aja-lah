@@ -457,12 +457,13 @@ function populateDateSelectors() {
       tanggal.value = current;
     }
   }
+
   bulan.addEventListener("change", adjustDays);
   tahun.addEventListener("change", adjustDays);
-}
 
-  // Set default days based on current month/year
+  // ✅ panggil SEKARANG, masih di dalam fungsi agar tidak ReferenceError
   adjustDays();
+}
 
 // ============================================
 // FILE PREVIEW
