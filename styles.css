@@ -16,23 +16,19 @@ html {
    BACKGROUND & LAYOUT
    ============================================ */
 .gradient-bg {
-  background: linear-gradient(135deg, #34d399 0%, #10b981 100%);
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
   position: relative;
   overflow: hidden;
 }
 
 .gradient-bg::before {
-  content: "";
+  content: '';
   position: absolute;
   top: -50%;
   right: -50%;
   width: 100%;
   height: 100%;
-  background: radial-gradient(
-    circle,
-    rgba(255, 255, 255, 0.1) 0%,
-    transparent 70%
-  );
+  background: radial-gradient(circle, rgba(255,255,255,0.1) 0%, transparent 70%);
   animation: float 6s ease-in-out infinite;
 }
 
@@ -64,18 +60,13 @@ html {
 }
 
 .file-upload-box::before {
-  content: "";
+  content: '';
   position: absolute;
   top: 0;
   left: -100%;
   width: 100%;
   height: 100%;
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(102, 126, 234, 0.1),
-    transparent
-  );
+  background: linear-gradient(90deg, transparent, rgba(102, 126, 234, 0.1), transparent);
   transition: left 0.5s ease;
 }
 
@@ -99,7 +90,7 @@ html {
 }
 
 .submit-button::before {
-  content: "";
+  content: '';
   position: absolute;
   top: 50%;
   left: 50%;
@@ -150,7 +141,7 @@ html {
 }
 
 .section-header::after {
-  content: "";
+  content: '';
   position: absolute;
   bottom: -8px;
   left: 0;
@@ -174,13 +165,8 @@ html {
    ANIMATIONS
    ============================================ */
 @keyframes float {
-  0%,
-  100% {
-    transform: translate(0, 0) rotate(0deg);
-  }
-  50% {
-    transform: translate(-20px, 20px) rotate(5deg);
-  }
+  0%, 100% { transform: translate(0, 0) rotate(0deg); }
+  50% { transform: translate(-20px, 20px) rotate(5deg); }
 }
 
 @keyframes slideIn {
@@ -195,33 +181,18 @@ html {
 }
 
 @keyframes spin {
-  0% {
-    transform: rotate(0deg);
-  }
-  100% {
-    transform: rotate(360deg);
-  }
+  0% { transform: rotate(0deg); }
+  100% { transform: rotate(360deg); }
 }
 
 @keyframes bounce {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-10px);
-  }
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-10px); }
 }
 
 @keyframes fadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
 }
 
 .icon-bounce {
@@ -232,38 +203,127 @@ html {
   animation: fadeIn 0.6s ease-in;
 }
 
+// ===== Viewer Utilities =====
+let currentObjectURL = null;
 
-/* === Accessibility & Contrast Tweaks === */
-.input-field {
-  background-color: #ffffff;
-  color: #0f172a;
+function isDataURL(str) {
+  return typeof str === "string" && /^data:/.test(str);
 }
-.input-field::placeholder {
-  color: #6b7280;
+function getMimeFromDataURL(dataURL) {
+  const m = dataURL.match(/^data:([^;]+);/);
+  return m ? m[1] : "";
 }
-/* Stronger emerald focus */
-.input-field:focus {
-  border-color: #10b981 !important;
-  box-shadow: 0 0 0 4px rgba(16, 185, 129, 0.25) !important;
+async function dataURLToObjectURL(dataURL) {
+  // Konversi dataURL -> Blob URL (lebih ringan untuk iframe/img)
+  const res = await fetch(dataURL);
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  return url;
 }
-/* Selects visibility */
-select.input-field {
-  background-image: none;
+
+async function openViewer(src, title = "Pratinjau Dokumen", forceType = "auto") {
+  const backdrop = document.getElementById("viewer-backdrop");
+  const modal = document.getElementById("viewer-modal");
+  const body = document.getElementById("viewer-body");
+  const titleEl = document.getElementById("viewer-title");
+  const listCard = document.getElementById("submissions-card");
+
+  // Bersihkan konten sebelumnya
+  body.innerHTML = "";
+  if (currentObjectURL) {
+    URL.revokeObjectURL(currentObjectURL);
+    currentObjectURL = null;
+  }
+
+  let viewType = forceType;
+  let viewSrc = src;
+
+  try {
+    // Deteksi mime (kalau dataURL)
+    if (isDataURL(src)) {
+      const mime = getMimeFromDataURL(src);
+      if (viewType === "auto") {
+        if (mime.includes("pdf")) viewType = "pdf";
+        else if (mime.startsWith("image/")) viewType = "image";
+        else viewType = "download";
+      }
+      // Selalu pakai Blob URL untuk stabilitas
+      viewSrc = await dataURLToObjectURL(src);
+      currentObjectURL = viewSrc;
+    } else {
+      // src adalah URL biasa → coba tebak dari ekstensi
+      if (viewType === "auto") {
+        if (/\.(pdf)(\?|#|$)/i.test(src)) viewType = "pdf";
+        else if (/\.(png|jpe?g|webp|gif|bmp|svg)(\?|#|$)/i.test(src)) viewType = "image";
+        else viewType = "download";
+      }
+    }
+
+    // Buat elemen viewer
+    if (viewType === "image") {
+      const img = document.createElement("img");
+      img.src = viewSrc;
+      img.alt = title;
+      img.className = "w-full h-full object-contain";
+      body.appendChild(img);
+    } else if (viewType === "pdf") {
+      const iframe = document.createElement("iframe");
+      iframe.src = viewSrc;
+      iframe.title = title;
+      iframe.className = "w-full h-full";
+      iframe.setAttribute("loading", "eager");
+      body.appendChild(iframe);
+    } else {
+      // fallback: tampilkan tombol unduh
+      const wrap = document.createElement("div");
+      wrap.className = "w-full h-full flex items-center justify-center";
+      wrap.innerHTML = `
+        <a href="${viewSrc}" download class="px-4 py-2 rounded-lg bg-indigo-600 text-white">Unduh Dokumen</a>
+      `;
+      body.appendChild(wrap);
+    }
+
+    // Update judul
+    titleEl.textContent = title;
+
+    // Tampilkan modal & sembunyikan daftar
+    backdrop.classList.remove("hidden");
+    modal.classList.remove("hidden");
+    document.body.style.overflow = "hidden";
+    if (listCard) listCard.classList.add("hidden");
+
+    // Event tutup
+    const close = () => closeViewer();
+    document.getElementById("viewer-close").onclick = close;
+    backdrop.onclick = close;
+
+    // ESC untuk menutup
+    window.addEventListener("keydown", onEscClose);
+  } catch (err) {
+    console.error(err);
+    showToast("Tidak dapat menampilkan dokumen.", "error");
+  }
 }
-select.input-field option {
-  color: #0f172a;
-  background-color: #ffffff;
+
+function closeViewer() {
+  const backdrop = document.getElementById("viewer-backdrop");
+  const modal = document.getElementById("viewer-modal");
+  const body = document.getElementById("viewer-body");
+  const listCard = document.getElementById("submissions-card");
+
+  backdrop.classList.add("hidden");
+  modal.classList.add("hidden");
+  document.body.style.overflow = "";
+  if (listCard) listCard.classList.remove("hidden");
+
+  body.innerHTML = "";
+  if (currentObjectURL) {
+    URL.revokeObjectURL(currentObjectURL);
+    currentObjectURL = null;
+  }
+  window.removeEventListener("keydown", onEscClose);
 }
-/* Submit button states */
-#submit-btn {
-  background-color: #10b981 !important;
-  color: #ffffff !important;
-}
-#submit-btn:disabled {
-  background-color: #059669 !important;
-  opacity: 0.8;
-}
-#submit-btn:focus-visible {
-  outline: 2px solid #10b981;
-  outline-offset: 3px;
-}
+
+function onEscClose(e) {
+  if (e.key === "Escape") closeViewer();
+         }
